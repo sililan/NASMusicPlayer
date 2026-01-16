@@ -1,0 +1,64 @@
+name: Build NAS Music Player APK
+# 触发条件：手动触发 + 提交代码触发（可选）
+on:
+  push:
+    branches: [ main ]  # 提交代码到main分支时自动打包
+  workflow_dispatch:    # 允许手动触发打包（推荐，更灵活）
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-22.04  # 云端Linux环境，兼容Buildozer
+    steps:
+      # 步骤1：拉取仓库代码
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      # 步骤2：安装Python 3.9（兼容Buildozer）
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+          cache: 'pip'  # 缓存pip依赖，加速下次打包
+
+      # 步骤3：安装系统依赖（Android打包必需）
+      - name: Install system dependencies
+        run: |
+          sudo apt update -y
+          sudo apt install -y --no-install-recommends \
+            build-essential \
+            git \
+            python3-dev \
+            python3-pip \
+            openjdk-11-jdk \
+            unzip \
+            zip \
+            libssl-dev \
+            libffi-dev \
+            pkg-config
+          sudo update-alternatives --set java /usr/lib/jvm/java-11-openjdk-amd64/bin/java
+
+      # 步骤4：安装Python依赖（Kivy、Buildozer、pysmb）
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip setuptools wheel
+          pip install buildozer==1.5.0 kivy==2.3.0 pysmb==1.2.9 cython==0.29.36
+
+      # 步骤5：初始化Buildozer（确保配置文件生效）
+      - name: Initialize Buildozer
+        run: |
+          buildozer init || true  # 即使已有配置文件也不报错
+
+      # 步骤6：开始打包APK（核心步骤）
+      - name: Build Android APK
+        run: |
+          buildozer android debug
+
+      # 步骤7：上传打包好的APK（方便下载）
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nas-music-player-apk  # 下载包的名称
+          path: |
+            bin/*.apk  # 打包后的APK文件路径
+            buildozer.spec  # 附带配置文件，方便排查问题
+          retention-days: 30  # APK文件保留30天
